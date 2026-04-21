@@ -47,7 +47,9 @@ services:
       "
 
   mlflow:
-    image: ghcr.io/mlflow/mlflow:v3.1.1
+    build:
+      context: .
+      dockerfile: Dockerfile.mlflow
     container_name: mlflow-server
     depends_on:
       postgres:
@@ -68,7 +70,7 @@ services:
       --backend-store-uri postgresql://${POSTGRES_USER:-mlflow}:${POSTGRES_PASSWORD:-mlflow}@postgres:5432/${POSTGRES_DB:-mlflowdb}
       --artifacts-destination s3://${MINIO_BUCKET:-mlflow}
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=5)"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -107,7 +109,7 @@ services:
       MODEL_URI: ${MODEL_URI:-models:/IrisClassifier/latest}
       LOG_LEVEL: INFO
     ports:
-      - "8000:8000"
+      - "8001:8000"
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
   mlserver:

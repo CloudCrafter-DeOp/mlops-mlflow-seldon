@@ -64,8 +64,8 @@ def main() -> None:
     client = MlflowClient(tracking_uri=TRACKING_URI)
     latest_versions = client.search_model_versions(f"name = '{MODEL_NAME}'")
     latest_version = max(int(v.version) for v in latest_versions)
-    client.set_registered_model_alias(MODEL_NAME, "latest", latest_version)
-    print(f"Registered alias: models:/{MODEL_NAME}@latest -> version {latest_version}")
+    client.set_registered_model_alias(MODEL_NAME, "champion", latest_version)
+    print(f"Registered alias: models:/{MODEL_NAME}@champion -> version {latest_version}")
 
 
 if __name__ == "__main__":
