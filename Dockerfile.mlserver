@@ -1,0 +1,7 @@
+FROM python:3.11-slim
+WORKDIR /workspace
+COPY requirements-mlserver.txt .
+RUN pip install --no-cache-dir -r requirements-mlserver.txt
+COPY scripts ./scripts
+COPY mlserver ./mlserver
+CMD ["/bin/sh", "-c", "python scripts/export_model_for_mlserver.py && mlserver start /workspace/mlserver"]
