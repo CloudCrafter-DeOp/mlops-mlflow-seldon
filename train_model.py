@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import mlflow
 import mlflow.pyfunc
@@ -43,29 +44,36 @@ def main() -> None:
         input_example = X_test.head(3)
         signature = infer_signature(X_train, model.predict(X_train))
 
-        mlflow.sklearn.log_model(
-            sk_model=model,
-            artifact_path="model",
-            input_example=input_example,
-            signature=signature,
-            registered_model_name=MODEL_NAME,
-        )
+        with TemporaryDirectory() as tmpdir:
+            tmpdir_path = Path(tmpdir)
+            local_model_path = tmpdir_path / "model"
 
-        features_path = Path("feature_names.txt")
-        features_path.write_text("\n".join(X.columns.tolist()), encoding="utf-8")
-        mlflow.log_artifact(str(features_path), artifact_path="metadata")
+            mlflow.sklearn.save_model(
+                sk_model=model,
+                path=str(local_model_path),
+                input_example=input_example,
+                signature=signature,
+            )
+            mlflow.log_artifacts(str(local_model_path), artifact_path="model")
+
+            features_path = tmpdir_path / "feature_names.txt"
+            features_path.write_text("\n".join(X.columns.tolist()), encoding="utf-8")
+            mlflow.log_artifact(str(features_path), artifact_path="metadata")
 
         run_id = run.info.run_id
         model_uri = f"runs:/{run_id}/model"
         print(f"Run ID: {run_id}")
         print(f"Model URI: {model_uri}")
+        print(f"Model artifact URI: {mlflow.get_artifact_uri('model')}")
         print(f"Accuracy: {acc:.4f}")
 
     client = MlflowClient(tracking_uri=TRACKING_URI)
-    latest_versions = client.search_model_versions(f"name = '{MODEL_NAME}'")
-    latest_version = max(int(v.version) for v in latest_versions)
-    client.set_registered_model_alias(MODEL_NAME, "champion", latest_version)
-    print(f"Registered alias: models:/{MODEL_NAME}@champion -> version {latest_version}")
+    registered_model = mlflow.register_model(model_uri=model_uri, name=MODEL_NAME)
+    client.set_registered_model_alias(MODEL_NAME, "champion", registered_model.version)
+    print(
+        f"Registered alias: models:/{MODEL_NAME}@champion -> version "
+        f"{registered_model.version}"
+    )
 
 
 if __name__ == "__main__":
